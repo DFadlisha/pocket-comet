@@ -3,7 +3,7 @@
   b.id = "back";
   b.textContent = "✕ Back";
   document.getElementById("w").append(b);
-  const panels = ["menu", "j", "map"]
+  const panels = ["menu", "j", "map", "q"]
       .map((id) => document.getElementById(id))
       .filter(Boolean),
     shown = (p) => p.style.display === "block";

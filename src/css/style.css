@@ -2,8 +2,6 @@
   box-sizing: border-box;
   --card: #fffd;
   --ink: #2c2555;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -25,10 +23,13 @@ body {
     system-ui,
     sans-serif;
   overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
 }
 #w {
   position: relative;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   touch-action: none;
 }
 canvas {
@@ -174,6 +175,11 @@ button {
   top: 96px;
   right: 8px;
 }
+#qb {
+  position: absolute;
+  top: 276px;
+  right: 8px;
+}
 #j {
   top: 54px;
   left: 8px;
@@ -232,6 +238,18 @@ button {
 }
 #map button {
   margin: 2px;
+}
+#q {
+  top: 54px;
+  left: 8px;
+  right: 8px;
+  bottom: 90px;
+  overflow: auto;
+  display: none;
+  z-index: 4;
+}
+#q progress {
+  width: 100%;
 }
 #way {
   top: 110px;
@@ -379,4 +397,242 @@ button:focus-visible {
 }
 #av .sw {
   box-shadow: inset 0 0 0 2px #fff8;
+}
+
+@media (max-width: 600px), (pointer: coarse) {
+  button {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  #top {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+  }
+  #msg {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    font-size: 14px;
+  }
+  #open {
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  #use {
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    min-width: 92px;
+    padding: 14px 22px;
+  }
+  #menu {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    max-height: 55dvh;
+  }
+  #menu button {
+    min-height: 44px;
+  }
+  #bar {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  #talk {
+    bottom: calc(178px + env(safe-area-inset-bottom, 0px));
+  }
+  #goal,
+  #snd,
+  #ch {
+    top: calc(54px + env(safe-area-inset-top, 0px));
+  }
+  #goal,
+  #ch {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+  }
+  #snd,
+  #jb,
+  #mb {
+    right: calc(8px + env(safe-area-inset-right, 0px));
+  }
+  #jb {
+    top: calc(96px + env(safe-area-inset-top, 0px));
+  }
+  #qb {
+    top: calc(276px + env(safe-area-inset-top, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+  }
+  #mb {
+    top: calc(138px + env(safe-area-inset-top, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    width: 96px;
+    height: 96px;
+  }
+  #j,
+  #map,
+  #q {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    top: calc(54px + env(safe-area-inset-top, 0px));
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+  #way {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    bottom: calc(170px + env(safe-area-inset-bottom, 0px));
+  }
+  #back {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  #title {
+    padding:
+      calc(18px + env(safe-area-inset-top, 0px))
+      calc(16px + env(safe-area-inset-right, 0px))
+      calc(18px + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(16px + env(safe-area-inset-left, 0px));
+  }
+  #title h1 {
+    font-size: 44px;
+  }
+  #title img {
+    width: 66px;
+  }
+  #title button {
+    font-size: 20px;
+    padding: 10px 34px;
+  }
+  #story {
+    padding:
+      12px
+      calc(12px + env(safe-area-inset-right, 0px))
+      calc(12px + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(12px + env(safe-area-inset-left, 0px));
+  }
+  #story .p {
+    font-size: 16px;
+  }
+  #story img {
+    width: 72px;
+  }
+  #av {
+    padding:
+      calc(10px + env(safe-area-inset-top, 0px))
+      calc(10px + env(safe-area-inset-right, 0px))
+      calc(10px + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(10px + env(safe-area-inset-left, 0px));
+  }
+  #av .sw {
+    width: 44px;
+    height: 44px;
+  }
+  #av button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 380px) {
+  #top {
+    font-size: 13px;
+  }
+  #msg {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+  #open,
+  #use {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  #open {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  #use {
+    min-width: 82px;
+    padding: 12px 18px;
+  }
+  #menu,
+  #bar {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+  #talk {
+    bottom: calc(164px + env(safe-area-inset-bottom, 0px));
+  }
+  #title h1 {
+    font-size: 38px;
+  }
+  #title p {
+    margin: 0;
+  }
+  #title img {
+    width: 58px;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  #title {
+    gap: 6px;
+  }
+  #title h1 {
+    font-size: 36px;
+  }
+  #title p {
+    margin: 0;
+  }
+  #title img {
+    width: 48px;
+  }
+  #title button {
+    font-size: 18px;
+    padding: 8px 28px;
+  }
+  #top {
+    top: calc(4px + env(safe-area-inset-top, 0px));
+  }
+  #msg {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+  #open,
+  #use {
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+  #use {
+    padding: 10px 18px;
+  }
+  #menu,
+  #bar {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+  #menu {
+    max-height: 68dvh;
+  }
+  #talk {
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+  }
+  #talk img {
+    width: 56px;
+  }
+  #mb {
+    top: calc(92px + env(safe-area-inset-top, 0px));
+    width: 72px;
+    height: 72px;
+  }
+  #jb {
+    top: calc(72px + env(safe-area-inset-top, 0px));
+  }
+  #j,
+  #map,
+  #q {
+    top: calc(42px + env(safe-area-inset-top, 0px));
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+  #way {
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+  }
+  #story .p {
+    font-size: 14px;
+  }
+  #story img {
+    width: 56px;
+  }
+  #av img {
+    width: 104px;
+    height: 104px;
+  }
 }
