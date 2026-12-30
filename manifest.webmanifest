@@ -1,0 +1,18 @@
+{
+  "name": "Pocket Comet",
+  "short_name": "Comet",
+  "description": "A cozy life-sim game on tiny planets.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#171333",
+  "theme_color": "#2a2163",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

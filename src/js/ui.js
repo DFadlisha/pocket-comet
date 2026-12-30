@@ -10,8 +10,13 @@
   const goal = el("div", "goal"),
     bar = el("div", "bar"),
     talk = el("div", "talk"),
+    dock = el("div", "control-dock"),
     snd = el("button", "snd", "Sound on"),
     title = el("div", "title");
+  dock.append(snd);
+  const install = el("button", "install", "Install app");
+  install.hidden = true;
+  dock.append(install);
   goal.className = bar.className = talk.className = "p";
   const face = (n) => paint(n, critter(n)).image.toDataURL();
   title.innerHTML = `<h1>Pocket Comet</h1><p>A small planet, six good neighbors</p><div>${["Bibi", "you", "Yuki"].map((n) => `<img alt="${n}" src="${face(n)}">`).join("")}</div><button>Play</button>`;
@@ -53,6 +58,34 @@
     snd.textContent = on ? "Sound on" : "Sound off";
     snd.blur();
   };
+  let prompt;
+  const ios =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.userAgent.includes("Mac") && navigator.maxTouchPoints > 1);
+  addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    prompt = e;
+    install.hidden = false;
+  });
+  if (ios && !navigator.standalone) install.hidden = false;
+  install.onclick = async () => {
+    if (prompt) {
+      prompt.prompt();
+      await prompt.userChoice;
+      prompt = null;
+      install.hidden = true;
+    } else if (ios) {
+      alert(
+        "To install Pocket Comet: tap Share, then Add to Home Screen.",
+      );
+    }
+  };
+  addEventListener("appinstalled", () => {
+    install.hidden = true;
+    prompt = null;
+  });
+  if ("serviceWorker" in navigator)
+    navigator.serviceWorker.register("sw.js").catch(() => {});
   const pop = (t) => {
     const p = el("div", "", t);
     p.className = "pop";

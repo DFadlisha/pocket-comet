@@ -6,7 +6,8 @@
   b.textContent = "Journal";
   j.id = "j";
   j.className = "p";
-  $("#w").append(b, j);
+  (document.getElementById("control-dock") || $("#w")).append(b);
+  $("#w").append(j);
   const TASKS = [
     ["Gather 6 wood", "Face a tree and press Chop."],
     [

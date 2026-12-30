@@ -5,6 +5,9 @@ A cozy life-sim game for the browser.
 Open index.html in Chrome, Edge, Firefox or Safari. An internet connection is needed for three.js and the font.
 Or serve the folder: python -m http.server 8000, then visit http://localhost:8000
 
+## Install
+Serve the folder over localhost or HTTPS, open the game, and use the **Install app** button in the control dock. The browser will install Pocket Comet and create a desktop/home-screen shortcut. On iOS, use Share > Add to Home Screen.
+
 ## Controls
 WASD, arrows or drag to walk. Space to use. M for the map. Esc to close menus.
 

@@ -3,7 +3,12 @@
   const mk = (t, id) => {
     const e = document.createElement(t);
     e.id = id;
-    $("#w").append(e);
+    (
+      id === "mb"
+        ? document.getElementById("control-dock") ||
+          document.getElementById("w")
+        : document.getElementById("w")
+    ).append(e);
     return e;
   };
   const btn = mk("button", "mb"),

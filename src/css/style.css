@@ -636,3 +636,43 @@ button:focus-visible {
     height: 104px;
   }
 }
+
+#control-dock {
+  position: absolute;
+  top: calc(54px + env(safe-area-inset-top, 0px));
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  z-index: 2;
+  width: 128px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#control-dock > button {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+#snd,
+#install {
+  grid-column: 1 / -1;
+}
+#jb,
+#qb {
+  padding: 8px 4px;
+  font-size: 13px;
+}
+#mb {
+  grid-column: 1 / -1;
+  width: 128px;
+  height: 128px;
+  padding: 0;
+  border-radius: 50%;
+}
+#install {
+  background: linear-gradient(135deg, #ffd23f, #ff9f43);
+  color: #3a2450;
+}
+#install[hidden] {
+  display: none;
+}
