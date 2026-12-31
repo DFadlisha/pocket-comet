@@ -10,13 +10,37 @@ const fresh = () => ({
   t: 20,
   bag: {},
   built: [],
+  homeDecor: [],
   friend: {},
   rocket: false,
+  tutDone: false,
 });
 let S = fresh();
 try {
   S = { ...S, ...JSON.parse(localStorage.getItem("comet3d")) };
 } catch (e) {}
+if (!Array.isArray(S.homeDecor)) S.homeDecor = [];
+let paused = false;
+let inHome = false;
+let decorating = null;
+window.paused = false;
+window.inHome = false;
+const ITEM_ICON = {
+  wood: "🪵",
+  fruit: "🍊",
+  stone: "🪨",
+  ore: "🟡",
+  flower: "🌼",
+  shell: "🐚",
+  crystal: "💎",
+  fish: "🐟",
+  moth: "🦋",
+  "Fruit jam": "🍯",
+  "Grilled fish": "🍢",
+  "Flower tea": "🍵",
+  "Seafood soup": "🍲",
+};
+window.ITEM_ICON = ITEM_ICON;
 const save = () => {
   try {
     localStorage.setItem("comet3d", JSON.stringify(S));
@@ -70,6 +94,10 @@ const size = () => {
   cam.aspect = w / h;
   cam.fov = w < h ? 65 : 50;
   cam.updateProjectionMatrix();
+  if (window.PC_HOME?.cam) {
+    window.PC_HOME.cam.aspect = w / h;
+    window.PC_HOME.cam.updateProjectionMatrix();
+  }
 };
 addEventListener("resize", size);
 size();
@@ -190,6 +218,7 @@ var AV = {
   style: "Short",
   outfit: "Tee",
   eyes: "Round",
+  eyeColor: "#2a1620",
   mouth: "Smile",
 };
 function lock(x, path, flow) {
@@ -311,13 +340,31 @@ function outfit(x, cx, cy, rx, ry, c, back) {
 function eye(x, a, y) {
   const t = AV.eyes,
     ink = "#2a1620",
-    w = t === "Oval" ? 10 : 14,
+    irisCol = AV.eyeColor || "#2a1620",
+    w = t === "Oval" ? 11 : 15,
     h = t === "Oval" ? 20 : t === "Sleepy" ? 10 : 18;
-  blob(x, a, y, w, h, ink, 0);
+  // Soft white eye rim for strong color readability
+  blob(x, a, y, w + 1.5, h + 1, "#fffaf8", 0);
+  // Iris with subtle bottom highlight
+  const g = x.createRadialGradient(a, y - h * 0.15, 2, a, y + h * 0.25, Math.max(w, h));
+  g.addColorStop(0, irisCol);
+  g.addColorStop(0.75, irisCol);
+  g.addColorStop(1, "#ffffffaa");
+  x.beginPath();
+  x.ellipse(a, y, w, h, 0, 0, TAU);
+  x.fillStyle = g;
+  x.fill();
+  // Dark outer ring so light eye colors pop
+  x.strokeStyle = ink;
+  x.lineWidth = 2.2;
+  x.stroke();
+  // Pupil
+  blob(x, a, y, w * 0.48, h * 0.48, "#160d14", 0);
+  // Glossy specular highlights
   blob(x, a - 4, y - h * 0.4, 5, t === "Sleepy" ? 3 : 6, "#fff", 0);
   if (t === "Sparkle") {
     blob(x, a + 5, y + 6, 5, 5, "#fff", 0);
-    blob(x, a - 6, y + 8, 2, 2, "#fff", 0);
+    blob(x, a - 6, y + 8, 2.5, 2.5, "#fff", 0);
   }
   x.strokeStyle = ink;
   x.lineWidth = 4;
@@ -826,6 +873,73 @@ function side(n, step, flip, tool, th) {
     } else limb(128, 170, 128 + sw, 208, 19, shirt);
   };
 }
+function drawPillLabel(text, opts = {}) {
+  const {
+    bg = "rgba(32, 24, 64, 0.86)",
+    fg = "#ffffff",
+    border = "rgba(255, 255, 255, 0.65)",
+    badge = "",
+    fontSize = 36,
+    sub = "",
+  } = opts;
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = sub ? 148 : 112;
+  const x = c.getContext("2d");
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.font = `700 ${fontSize}px "Baloo 2", system-ui, sans-serif`;
+  const full = badge ? `${badge} ${text}` : text;
+  const tw = x.measureText(full).width;
+  let sw = 0;
+  if (sub) {
+    x.font = `600 24px "Baloo 2", system-ui, sans-serif`;
+    sw = x.measureText(sub).width;
+  }
+  const pw = Math.min(490, Math.max(tw, sw) + 52);
+  const ph = sub ? 96 : 62;
+  const px = (512 - pw) / 2;
+  const py = c.height - ph - 12;
+  const r = ph / 2;
+  x.beginPath();
+  x.moveTo(px + r, py);
+  x.arcTo(px + pw, py, px + pw, py + ph, r);
+  x.arcTo(px + pw, py + ph, px, py + ph, r);
+  x.arcTo(px, py + ph, px, py, r);
+  x.arcTo(px, py, px + pw, py, r);
+  x.closePath();
+  x.fillStyle = bg;
+  x.fill();
+  x.lineWidth = 6;
+  x.strokeStyle = border;
+  x.stroke();
+  x.font = `700 ${fontSize}px "Baloo 2", system-ui, sans-serif`;
+  x.fillStyle = fg;
+  x.fillText(full, 256, py + (sub ? 33 : ph / 2 + 2));
+  if (sub) {
+    x.font = `600 24px "Baloo 2", system-ui, sans-serif`;
+    x.fillStyle = "#ffe58f";
+    x.fillText(sub, 256, py + 70);
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+function makeLabelSprite(text, opts = {}) {
+  const mat = new T.SpriteMaterial({
+    map: drawPillLabel(text, opts),
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const s = new T.Sprite(mat);
+  s.renderOrder = 999;
+  const aspect = opts.sub ? 512 / 148 : 512 / 112;
+  const h = opts.height || (opts.sub ? 1.15 : 0.88);
+  s.scale.set(h * aspect, h, 1);
+  s.userData.lastKey = "";
+  return s;
+}
 function person(c, kind) {
   const g = new T.Group(),
     n = kind || "you";
@@ -845,7 +959,28 @@ function person(c, kind) {
   const arm = new T.Group();
   arm.position.set(1, 1.1, 0.6);
   g.add(arm);
-  g.userData = { limbs: [], arm };
+  let label = null,
+    missionRing = null;
+  if (kind && kind !== "you") {
+    label = makeLabelSprite(n, { height: 0.92 });
+    label.position.set(0, 4.15, 0);
+    g.add(label);
+    missionRing = new T.Mesh(
+      new T.RingGeometry(1.15, 1.55, 28),
+      new T.MeshBasicMaterial({
+        color: 0xffd23f,
+        side: T.DoubleSide,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+      }),
+    );
+    missionRing.rotation.x = -Math.PI / 2;
+    missionRing.position.y = 0.2;
+    missionRing.visible = false;
+    g.add(missionRing);
+  }
+  g.userData = { limbs: [], arm, label, missionRing };
   return g;
 }
 const ART = {
@@ -1054,7 +1189,48 @@ function oldPerson2(c, kind) {
 let act = null,
   chips = [],
   tool = null,
-  toolName = "";
+  toolName = "",
+  camShake = 0,
+  shakeObjs = [],
+  builtObjs = [];
+const shakeScreen = (amt = 0.32) => {
+  camShake = Math.max(camShake, amt);
+};
+const shakeObj = (obj, intensity = 0.16, dur = 0.28) => {
+  if (!obj) return;
+  shakeObjs = shakeObjs.filter((s) => s.obj !== obj);
+  shakeObjs.push({
+    obj,
+    baseScale: obj.scale.clone(),
+    t: 0,
+    dur,
+    intensity,
+  });
+};
+function updateShakes(dt) {
+  camShake = Math.max(0, camShake - dt * 1.9);
+  shakeObjs = shakeObjs.filter((s) => {
+    s.t += dt;
+    const p = s.t / s.dur;
+    if (p >= 1) {
+      s.obj.scale.copy(s.baseScale);
+      const sp = s.obj.children && s.obj.children[0];
+      if (sp && sp.isSprite && sp.material) sp.material.rotation = 0;
+      return false;
+    }
+    const env = 1 - p;
+    const wob = Math.sin(p * Math.PI * 5) * s.intensity * env;
+    s.obj.scale.set(
+      s.baseScale.x * (1 + wob * 0.7),
+      s.baseScale.y * (1 - wob * 0.65),
+      s.baseScale.z * (1 + wob * 0.7),
+    );
+    const sp = s.obj.children && s.obj.children[0];
+    if (sp && sp.isSprite && sp.material) sp.material.rotation = wob * 0.85;
+    return true;
+  });
+}
+window.PC_FX = { shakeScreen, shakeObj, burst };
 function hold(name) {
   if (name === toolName) return;
   if (tool) me.userData.arm.remove(tool);
@@ -1084,20 +1260,42 @@ function hold(name) {
       Math.PI / 2;
   me.userData.arm.add(tool);
 }
-function burst(pos, col) {
-  for (let i = 0; i < 8; i++) {
-    const m = box(0.14, 0.14, 0.14, col, pos.x, pos.y + 1, pos.z, scene);
+function burst(pos, col, count = 10, upBoost = 4) {
+  for (let i = 0; i < count; i++) {
+    const m = box(
+      0.13 + Math.random() * 0.08,
+      0.13 + Math.random() * 0.08,
+      0.13 + Math.random() * 0.08,
+      col,
+      pos.x + (Math.random() - 0.5) * 0.4,
+      pos.y + 0.9 + Math.random() * 0.5,
+      pos.z + (Math.random() - 0.5) * 0.4,
+      scene,
+    );
     chips.push({
       m,
-      v: V(Math.random() * 6 - 3, 3 + Math.random() * 4, Math.random() * 6 - 3),
-      life: 0.6,
+      v: V(
+        Math.random() * 7 - 3.5,
+        upBoost + Math.random() * 4.5,
+        Math.random() * 7 - 3.5,
+      ),
+      rot: V(Math.random() * 8, Math.random() * 8, Math.random() * 8),
+      life: 0.55 + Math.random() * 0.35,
+      maxLife: 0.9,
     });
   }
 }
 function animate(dt) {
+  updateShakes(dt);
   chips = chips.filter((c) => {
-    c.v.y -= 18 * dt;
+    c.v.y -= 17 * dt;
     c.m.position.addScaledVector(c.v, dt);
+    if (c.rot) {
+      c.m.rotation.x += c.rot.x * dt;
+      c.m.rotation.y += c.rot.y * dt;
+    }
+    const s = Math.max(0.15, (c.life / (c.maxLife || 0.7)) * 1.1);
+    c.m.scale.setScalar(s);
     if ((c.life -= dt) > 0) return true;
     scene.remove(c.m);
     return false;
@@ -1323,10 +1521,12 @@ const SPECIES = {
     ["Lavender", "#a98cf0", "#6d4fc0"],
   ],
   moth: [
-    ["Butterfly"],
-    ["Bee", "#ffc93c"],
-    ["Ladybug", "#e23b3b"],
-    ["Dragonfly", "#3fb5a3"],
+    ["Monarch Butterfly", "#ff9b42", "#2a1620"],
+    ["Honey Bee", "#ffc93c", "#2a1620"],
+    ["Ruby Ladybug", "#e23b3b", "#2a1620"],
+    ["Azure Dragonfly", "#3fb5a3", "#cdeeff"],
+    ["Firefly", "#e8ff6b", "#5c4a2e"],
+    ["Jewel Beetle", "#52d1a0", "#226b6e"],
   ],
 };
 const FISH = [
@@ -1351,16 +1551,32 @@ for (const n in DISHES) value[n] = DISHES[n][1];
 function cookMenu() {
   const m = $("#menu");
   m.style.display = "block";
-  m.innerHTML = "<b>Cooking pot.</b> Sell dishes at the shop.<br>";
+  m.innerHTML = bagStripHTML();
+  const body = document.createElement("div");
+  body.className = "menu-body";
+  const hdr = document.createElement("div");
+  hdr.className = "menu-sec";
+  hdr.textContent = "🍲 Cooking pot — sell dishes at the shop for bonus coins!";
+  body.append(hdr);
+  const grid = document.createElement("div");
+  grid.className = "recipe-grid";
   for (const [n, [cost, price, icon]] of Object.entries(DISHES)) {
+    const ok = Object.entries(cost).every(([k, v]) => has(k) >= v);
     const b = document.createElement("button");
-    b.textContent = `${icon} ${n}: ${Object.entries(cost)
-      .map(([k, v]) => `${k} ${has(k)}/${v}`)
-      .join(", ")} (sells ${price})`;
+    b.className = "recipe-btn" + (ok ? " can-craft" : " no-craft");
+    const pills = Object.entries(cost)
+      .map(
+        ([k, v]) =>
+          `<span class="mat-pill ${has(k) >= v ? "ok" : "miss"}">${ITEM_ICON[k] || ""}${has(k)}/${v}</span>`,
+      )
+      .join("");
+    b.innerHTML = `<span class="rec-name">${icon} ${n} <small>(🪙${price})</small></span><span class="rec-mats">${pills}</span>`;
     b.onclick = () => {
       if (act) return;
-      if (Object.entries(cost).some(([k, v]) => has(k) < v))
+      if (!ok) {
+        window.PC_AUDIO?.sfx.error();
         return say(`Not enough ingredients for ${n}.`);
+      }
       for (const k in cost) S.bag[k] -= cost[k];
       give(n);
       save();
@@ -1370,20 +1586,29 @@ function cookMenu() {
         tool: "",
         t: 0,
         p: 0,
-        d: 2.5,
-        hit: () => burst(V(0, R + 1, -2), 0xffffff),
+        d: 2.2,
+        hit: () => {
+          burst(V(0, R + 1, -2), 0xffffff, 8, 3);
+          window.PC_AUDIO?.sfx.cook();
+        },
         end: () => {
+          window.PC_AUDIO?.sfx.chime();
           say(`+1 ${n}`);
           done();
         },
       };
     };
-    m.append(b);
+    grid.append(b);
   }
+  body.append(grid);
+  const actions = document.createElement("div");
+  actions.className = "menu-actions";
   const c = document.createElement("button");
   c.textContent = "Close";
   c.onclick = () => (m.style.display = "none");
-  m.append(c);
+  actions.append(c);
+  body.append(actions);
+  m.append(body);
 }
 function make(kind) {
   const g = new T.Group(),
@@ -1482,8 +1707,28 @@ function make(kind) {
             });
           } else {
             const bug = sp[0];
-            if (bug === "Butterfly") ART.moth(x);
-            else if (bug === "Dragonfly") {
+            if (bug === "Monarch Butterfly" || bug === "Butterfly") {
+              [
+                [72, 100, "#ff9b42"],
+                [184, 100, "#ff9b42"],
+                [88, 168, "#ffb957"],
+                [168, 168, "#ffb957"],
+              ].forEach(([a, b, col]) => {
+                blob(x, a, b, 52, 42, col);
+                x.strokeStyle = "#2a1620";
+                x.lineWidth = 7;
+                x.beginPath();
+                x.ellipse(a, b, 48, 38, 0, 0, TAU);
+                x.stroke();
+              });
+              blob(x, 128, 132, 14, 62, "#2a1620", 0);
+              [
+                [56, 86],
+                [200, 86],
+                [72, 174],
+                [184, 174],
+              ].forEach(([a, b]) => blob(x, a, b, 7, 7, "#fff", 0));
+            } else if (bug === "Azure Dragonfly" || bug === "Dragonfly") {
               [
                 [62, 95],
                 [194, 95],
@@ -1492,11 +1737,31 @@ function make(kind) {
               ].forEach(([a, b]) => blob(x, a, b, 58, 15, "#cdeeff", 0));
               blob(x, 128, 145, 12, 85, sp[1], 0);
               blob(x, 128, 62, 22, 20, sp[1], 0);
+              [118, 138].forEach((a) => blob(x, a, 58, 6, 6, "#2a1620", 0));
+            } else if (bug === "Firefly") {
+              [
+                [76, 106],
+                [180, 106],
+              ].forEach(([a, b]) => blob(x, a, b, 42, 22, "#dfe8ffaa", 0));
+              blob(x, 128, 176, 48, 44, "#e8ff6b55", 0);
+              blob(x, 128, 128, 36, 56, "#4f4230", 0);
+              blob(x, 128, 176, 26, 24, "#f4ff6b", 0);
+              blob(x, 128, 76, 24, 22, "#2a1620", 0);
+            } else if (bug === "Jewel Beetle") {
+              blob(x, 128, 142, 56, 68, "#2fb58e", 0);
+              blob(x, 128, 130, 32, 42, "#7fffe0aa", 0);
+              x.strokeStyle = "#16443d";
+              x.lineWidth = 6;
+              x.beginPath();
+              x.moveTo(128, 86);
+              x.lineTo(128, 210);
+              x.stroke();
+              blob(x, 128, 76, 28, 24, "#1e6e58", 0);
             } else {
-              if (bug === "Bee")
+              if (bug.includes("Bee"))
                 [72, 184].forEach((a) => blob(x, a, 90, 44, 32, "#e8f7ff", 0));
               blob(x, 128, 140, 62, 56, sp[1]);
-              if (bug === "Bee")
+              if (bug.includes("Bee"))
                 [125, 160].forEach((b) => {
                   x.fillStyle = "#2a1620";
                   x.fillRect(74, b, 108, 15);
@@ -1515,6 +1780,20 @@ function make(kind) {
         size,
       ),
     );
+    if (kind === "moth" && sp) {
+      const lbl = makeLabelSprite(sp[0], {
+        bg: "rgba(38, 28, 72, 0.78)",
+        fg: "#fff8d6",
+        border: "rgba(255, 224, 130, 0.75)",
+        badge: "🦋",
+        fontSize: 30,
+        height: 0.56,
+      });
+      lbl.position.set(0, 2.35, 0);
+      lbl.visible = false;
+      g.add(lbl);
+      g.userData.label = lbl;
+    }
     return g;
   }
   if (kind === "tree") {
@@ -1563,7 +1842,35 @@ const RECIPES = {
       const g = new T.Group();
       box(4, 3, 3.5, 0xfff0d0, 0, 1.5, 0, g);
       cone(3.6, 2.2, 0xe8637a, 0, 4, 0, g, 4).rotation.y = 0.785;
-      box(1, 1.8, 0.1, 0x8a5a44, 0, 0.9, 1.8, g);
+      // Cozy door + warm porch step
+      box(1.05, 1.85, 0.14, 0x8a5a44, 0, 0.92, 1.78, g);
+      ball(0.11, 0xffd23f, 0.32, 0.92, 1.9, g);
+      box(1.4, 0.18, 0.6, 0xb8b2c4, 0, 0.09, 2.02, g);
+      // Glowing windows (lit brighter at night)
+      const wins = [];
+      [-1.15, 1.15].forEach((x) => {
+        const w = new T.Mesh(
+          new T.BoxGeometry(0.72, 0.72, 0.1),
+          new T.MeshLambertMaterial({ color: 0xffe8a3, emissive: 0x775210 }),
+        );
+        w.position.set(x, 1.75, 1.76);
+        g.add(w);
+        wins.push(w);
+      });
+      // Chimney
+      box(0.55, 1.2, 0.55, 0xb05a54, 1.1, 4.1, -0.5, g);
+      const lbl = makeLabelSprite("Home", {
+        bg: "rgba(92, 54, 128, 0.88)",
+        fg: "#fff8d6",
+        border: "#ffd23f",
+        badge: "🏠",
+        fontSize: 32,
+        height: 0.78,
+      });
+      lbl.position.set(0, 5.7, 0);
+      g.add(lbl);
+      g.userData.wins = wins;
+      g.userData.isHouse = true;
       return g;
     },
   ],
@@ -1603,13 +1910,150 @@ const RECIPES = {
       return g;
     },
   ],
+  Fence: [
+    { wood: 4 },
+    () => {
+      const g = new T.Group();
+      [-1.1, 0, 1.1].forEach((x) => box(0.24, 1.2, 0.24, 0xc99668, x, 0.6, 0, g));
+      box(2.6, 0.18, 0.14, 0xb58052, 0, 0.92, 0, g);
+      box(2.6, 0.18, 0.14, 0xb58052, 0, 0.45, 0, g);
+      return g;
+    },
+  ],
+  Path: [
+    { stone: 3 },
+    () => {
+      const g = new T.Group();
+      [
+        [-0.7, -0.3, 0.55],
+        [0.4, -0.5, 0.45],
+        [-0.1, 0.45, 0.58],
+        [0.85, 0.4, 0.42],
+      ].forEach(([x, z, r]) =>
+        mesh(
+          new T.CylinderGeometry(r, r * 1.05, 0.14, 7),
+          0xd4cfc7,
+          x,
+          0.07,
+          z,
+          g,
+        ),
+      );
+      return g;
+    },
+  ],
+  Lantern: [
+    { wood: 2, crystal: 1 },
+    () => {
+      const g = new T.Group();
+      box(0.18, 1.5, 0.18, 0x5c3e32, 0, 0.75, 0, g);
+      box(0.7, 0.14, 0.14, 0x5c3e32, 0.25, 1.45, 0, g);
+      const bulb = ball(0.32, 0x9cf7ff, 0.55, 1.18, 0, g);
+      bulb.material.emissive.set(0x38b6d9);
+      return g;
+    },
+  ],
+  Picnic: [
+    { wood: 4, flower: 3 },
+    () => {
+      const g = new T.Group();
+      box(2.8, 0.08, 2.8, 0xff8fa3, 0, 0.05, 0, g);
+      for (let i = -1; i <= 1; i += 2)
+        box(0.9, 0.09, 2.8, 0xfff5f7, i * 0.65, 0.055, 0, g);
+      box(0.7, 0.45, 0.55, 0xc99357, 0.3, 0.3, -0.3, g);
+      ball(0.22, 0xffd23f, -0.5, 0.26, 0.4, g);
+      return g;
+    },
+  ],
+  Campfire: [
+    { wood: 5, stone: 3 },
+    () => {
+      const g = new T.Group();
+      for (let i = 0; i < 8; i++)
+        ball(
+          0.26,
+          0x9490a3,
+          Math.cos(i * 0.785) * 0.95,
+          0.16,
+          Math.sin(i * 0.785) * 0.95,
+          g,
+        );
+      const log1 = box(1.3, 0.18, 0.18, 0x7a4e32, 0, 0.22, 0, g);
+      log1.rotation.y = 0.6;
+      const log2 = box(1.3, 0.18, 0.18, 0x7a4e32, 0, 0.22, 0, g);
+      log2.rotation.y = -0.6;
+      const flame = cone(0.42, 1.05, 0xff922b, 0, 0.72, 0, g, 6);
+      flame.material.emissive.set(0xd9480f);
+      return g;
+    },
+  ],
+  Fountain: [
+    { stone: 8, ore: 2 },
+    () => {
+      const g = new T.Group();
+      mesh(new T.CylinderGeometry(1.7, 1.8, 0.45, 14), 0xcbc7d6, 0, 0.22, 0, g);
+      mesh(new T.CylinderGeometry(1.42, 1.42, 0.12, 14), 0x5cc5e8, 0, 0.46, 0, g);
+      mesh(new T.CylinderGeometry(0.32, 0.42, 1.2, 10), 0xb8b4c4, 0, 0.95, 0, g);
+      mesh(new T.CylinderGeometry(0.8, 0.4, 0.28, 12), 0xd6d2e0, 0, 1.55, 0, g);
+      ball(0.28, 0x99e9ff, 0, 1.9, 0, g).material.emissive.set(0x1f6e8c);
+      return g;
+    },
+  ],
+  Archway: [
+    { wood: 6, flower: 4 },
+    () => {
+      const g = new T.Group();
+      [-1.3, 1.3].forEach((x) => box(0.28, 2.7, 0.28, 0xb57c50, x, 1.35, 0, g));
+      box(3.1, 0.28, 0.36, 0xb57c50, 0, 2.75, 0, g);
+      [-1.1, -0.4, 0.4, 1.1].forEach((x, i) =>
+        ball(0.34, i % 2 ? 0xff9ec2 : 0x74c67a, x, 3.02, 0, g),
+      );
+      return g;
+    },
+  ],
+  Signpost: [
+    { wood: 3 },
+    () => {
+      const g = new T.Group();
+      box(0.22, 1.8, 0.22, 0x8a5a44, 0, 0.9, 0, g);
+      box(1.3, 0.55, 0.12, 0xd8a875, 0.1, 1.55, 0.1, g);
+      return g;
+    },
+  ],
+  Planter: [
+    { wood: 3, flower: 2 },
+    () => {
+      const g = new T.Group();
+      mesh(new T.CylinderGeometry(0.62, 0.48, 0.72, 8), 0xc47b50, 0, 0.36, 0, g);
+      ball(0.45, 0x51a862, 0, 0.92, 0, g);
+      ball(0.2, 0xff6f91, 0.22, 1.24, 0.18, g);
+      ball(0.18, 0xffd23f, -0.22, 1.2, -0.1, g);
+      return g;
+    },
+  ],
+  Mailbox: [
+    { wood: 4, ore: 1 },
+    () => {
+      const g = new T.Group();
+      box(0.2, 1.4, 0.2, 0x8a5a44, 0, 0.7, 0, g);
+      box(0.75, 0.52, 1.1, 0x4c9fc4, 0, 1.52, 0, g);
+      box(0.08, 0.42, 0.22, 0xff5d6c, 0.42, 1.65, 0.1, g);
+      return g;
+    },
+  ],
   Rocket: [{ wood: 15, ore: 5, crystal: 3 }, null],
 };
+const WORLD_BUILD_MAIN = ["House", "Rocket"];
+const WORLD_DECOR_LIST = Object.keys(RECIPES).filter(
+  (k) => !WORLD_BUILD_MAIN.includes(k),
+);
 function load() {
   world.clear();
   world.quaternion.identity();
   things = [];
   folk = [];
+  builtObjs = [];
+  window.builtObjs = builtObjs;
   seed = 99 + S.planet * 777;
   const p = PLANETS[S.planet],
     geo = new T.IcosahedronGeometry(R, 5),
@@ -1679,8 +2123,43 @@ function load() {
   });
   S.built
     .filter((b) => b.p === S.planet)
-    .forEach((b) => put(RECIPES[b.n][1](), V(...b.d)));
+    .forEach((b) => {
+      if (!RECIPES[b.n] || !RECIPES[b.n][1]) return;
+      const dir = V(...b.d).normalize();
+      const o = put(RECIPES[b.n][1](), dir);
+      if (b.r) o.rotateY(b.r);
+      builtObjs.push({ b, n: b.n, dir, o });
+    });
+  window.builtObjs = builtObjs;
 }
+function biomeAt(dir) {
+  if (inHome) return "wood";
+  if (dir.dot(V(0, -1, 0)) > 0.62) return "snow";
+  if (dir.dot(V(-1, 0, 0.3).normalize()) > 0.62) return "sand";
+  return "grass";
+}
+function regrowAll() {
+  things.forEach((t) => {
+    t.off = 0;
+    t.o.visible = true;
+  });
+}
+function setPaused(val) {
+  paused = !!val;
+  window.paused = paused;
+  window.PC_AUDIO?.setPaused(paused);
+  const pEl = document.getElementById("pause");
+  if (pEl) pEl.style.display = paused ? "flex" : "none";
+}
+function togglePause() {
+  if (document.getElementById("title") || document.getElementById("av")?.style.display === "block") return;
+  setPaused(!paused);
+  window.PC_AUDIO?.sfx.ui();
+}
+window.biomeAt = biomeAt;
+window.regrowAll = regrowAll;
+window.setPaused = setPaused;
+window.togglePause = togglePause;
 const say = (t) => ($("#msg").textContent = t),
   has = (k) => S.bag[k] || 0,
   give = (k, n = 1) => (S.bag[k] = has(k) + n);
@@ -1688,19 +2167,185 @@ const local = () =>
     UP.clone().applyQuaternion(world.quaternion.clone().invert()),
   dist = (d) => local().angleTo(d) * R;
 let fishing = 0;
+
+function ghostify(obj) {
+  obj.traverse((m) => {
+    if (m.isMesh && m.material) {
+      m.material = m.material.clone();
+      m.material.transparent = true;
+      m.material.opacity = 0.58;
+      if (m.material.emissive) m.material.emissive.set(0x3b8f5a);
+      m.castShadow = false;
+      m.receiveShadow = false;
+    }
+    if (m.isSprite) m.visible = false;
+  });
+}
+function updateDecorBar() {
+  let bar = document.getElementById("decor-bar");
+  if (!decorating) {
+    if (bar) bar.style.display = "none";
+    return;
+  }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "decor-bar";
+    bar.className = "p";
+    document.getElementById("w").append(bar);
+  }
+  bar.innerHTML = `<b>Placing: ${decorating.name}</b> <button data-a="place">✅ Place</button> <button data-a="rot">🔄 Rotate</button> <button data-a="cancel">✕ Cancel</button>`;
+  bar.querySelector('[data-a="place"]').onclick = () => confirmDecor();
+  bar.querySelector('[data-a="rot"]').onclick = () => rotateDecor();
+  bar.querySelector('[data-a="cancel"]').onclick = () => cancelDecor();
+  bar.style.display = "flex";
+}
+function startWorldDecor(name) {
+  cancelDecor();
+  const rec = RECIPES[name];
+  if (!rec || !rec[1]) return;
+  if (Object.entries(rec[0]).some(([k, v]) => has(k) < v)) {
+    window.PC_AUDIO?.sfx.error();
+    return say(`Not enough materials for ${name}.`);
+  }
+  const ghost = rec[1]();
+  ghostify(ghost);
+  scene.add(ghost);
+  decorating = { mode: "world", name, cost: rec[0], ghost, rot: 0, dir: local() };
+  window.decorating = decorating;
+  $("#menu").style.display = "none";
+  updateDecorBar();
+  say(`Walk where you want the ${name}, then press Place (Space). R to rotate.`);
+  window.PC_AUDIO?.sfx.ui();
+}
+function rotateDecor() {
+  if (!decorating) return;
+  decorating.rot += Math.PI / 4;
+  window.PC_AUDIO?.sfx.ui();
+}
+function cancelDecor() {
+  if (!decorating) return;
+  if (decorating.mode === "world" && decorating.ghost) scene.remove(decorating.ghost);
+  if (decorating.mode === "home") window.PC_HOME?.cancelDecor?.();
+  decorating = null;
+  window.decorating = null;
+  updateDecorBar();
+  say("Placement cancelled.");
+}
+function confirmDecor() {
+  if (!decorating) return;
+  if (decorating.mode === "home") {
+    window.PC_HOME?.confirmDecor?.();
+    return;
+  }
+  const { name, cost, ghost, rot, dir } = decorating;
+  if (Object.entries(cost).some(([k, v]) => has(k) < v)) {
+    window.PC_AUDIO?.sfx.error();
+    return cancelDecor();
+  }
+  for (const k in cost) S.bag[k] -= cost[k];
+  scene.remove(ghost);
+  decorating = null;
+  window.decorating = null;
+  updateDecorBar();
+  const b = { n: name, p: S.planet, d: dir.toArray(), r: rot };
+  const o = put(RECIPES[name][1](), dir);
+  if (rot) o.rotateY(rot);
+  o.scale.setScalar(0.05);
+  S.built.push(b);
+  builtObjs.push({ b, n: name, dir, o });
+  window.builtObjs = builtObjs;
+  const wPos = dir.clone().applyQuaternion(world.quaternion).multiplyScalar(R);
+  me.rotation.y = Math.atan2(wPos.x, wPos.z);
+  say(`Building ${name}...`);
+  window.PC_AUDIO?.sfx.place();
+  act = {
+    tool: "hammer",
+    t: 0,
+    p: 0,
+    d: name === "House" ? 2.2 : 1.3,
+    grow: o,
+    hit: () => {
+      burst(wPos, 0xffd23f, 8, 3.5);
+      shakeScreen(0.18);
+      window.PC_AUDIO?.sfx.hammer();
+    },
+    end: () => {
+      window.PC_AUDIO?.sfx.chime();
+      burst(wPos, 0xfff3b0, 14, 5);
+      say(
+        name === "House"
+          ? "House built! Walk up and press Enter to go inside!"
+          : `${name} placed!`,
+      );
+      done();
+    },
+  };
+  done();
+}
+function removeNearbyDecor() {
+  const hit = builtObjs
+    .filter((x) => dist(x.dir) < 4.5 && x.n !== "House")
+    .sort((a, b) => dist(a.dir) - dist(b.dir))[0];
+  if (!hit) {
+    window.PC_AUDIO?.sfx.error();
+    return say("Walk closer to a placed decoration to pick it up.");
+  }
+  const cost = RECIPES[hit.n]?.[0] || {};
+  for (const k in cost) give(k, cost[k]);
+  world.remove(hit.o);
+  const bi = S.built.indexOf(hit.b);
+  if (bi >= 0) S.built.splice(bi, 1);
+  builtObjs = builtObjs.filter((x) => x !== hit);
+  window.builtObjs = builtObjs;
+  window.PC_AUDIO?.sfx.pluck();
+  burst(
+    hit.dir.clone().applyQuaternion(world.quaternion).multiplyScalar(R),
+    0xd0ebff,
+    10,
+    3,
+  );
+  say(`Picked up ${hit.n}. Materials returned to your bag!`);
+  done();
+}
+window.startWorldDecor = startWorldDecor;
+window.rotateDecor = rotateDecor;
+window.cancelDecor = cancelDecor;
+window.confirmDecor = confirmDecor;
+window.removeNearbyDecor = removeNearbyDecor;
+window.updateDecorBar = updateDecorBar;
+window.setDecorating = (d) => {
+  decorating = d;
+  window.decorating = d;
+  updateDecorBar();
+};
 function use() {
-  if (act) return;
+  if (paused || act) return;
+  if (decorating) return confirmDecor();
+  if (inHome) return window.PC_HOME?.use?.();
   const f = folk.find((f) => dist(f.dir) < 3);
   if (f) {
     if (has(f.want)) {
       S.bag[f.want]--;
       S.coins += value[f.want] * 3;
       S.friend[f.n] = (S.friend[f.n] || 0) + 1;
+      window.PC_AUDIO?.sfx.gift();
+      window.PC_AUDIO?.vibrate([20, 25, 35]);
+      burst(
+        f.dir.clone().applyQuaternion(world.quaternion).multiplyScalar(R + 1.5),
+        0xff6f91,
+        12,
+        4,
+      );
       say(
         `${f.n}: Just what I wanted! +${value[f.want] * 3} coins. Friendship ${S.friend[f.n]}.`,
       );
     } else say(`${f.n}: Could you find me a ${f.want}?`);
     return done();
+  }
+  const house = builtObjs.find((x) => x.n === "House" && dist(x.dir) < 4.2);
+  if (house) {
+    window.PC_HOME?.enter?.();
+    return;
   }
   const t = things
     .filter(
@@ -1714,10 +2359,12 @@ function use() {
   if (k === "table") {
     $("#menu").style.display = "block";
     menu();
+    window.PC_AUDIO?.sfx.ui();
     return say("Craft table: choose what to build.");
   }
   if (k === "stove") {
     cookMenu();
+    window.PC_AUDIO?.sfx.ui();
     return say("What shall we cook?");
   }
   if (k === "shop") {
@@ -1729,20 +2376,35 @@ function use() {
       }
     }
     S.coins += n;
+    if (n) {
+      window.PC_AUDIO?.sfx.sell();
+      burst(
+        t.dir.clone().applyQuaternion(world.quaternion).multiplyScalar(R + 1.5),
+        0xffd23f,
+        14,
+        4.5,
+      );
+    } else window.PC_AUDIO?.sfx.ui();
     say(
       n
         ? `Sold your finds for ${n} coins. Building materials stay in your bag.`
         : "Shop: bring fruit, fish, shells, flowers or moths.",
     );
   } else if (k === "pad") {
-    if (!S.rocket)
+    if (!S.rocket) {
+      window.PC_AUDIO?.sfx.error();
       return say("Launch pad. Craft a Rocket to visit other planets.");
+    }
+    window.PC_AUDIO?.sfx.launch();
+    shakeScreen(0.55);
     S.planet = (S.planet + 1) % 3;
     load();
     say(`Welcome to ${PLANETS[S.planet][0]}.`);
   } else if (k === "pond") {
     if (!fishing) {
       fishing = performance.now() + 1500 + Math.random() * 2500;
+      window.PC_AUDIO?.sfx.splash();
+      window.PC_AUDIO?.vibrate(18);
       return say("Line cast. Wait for the bite.");
     }
     const d = performance.now() - fishing;
@@ -1751,11 +2413,22 @@ function use() {
       const f = FISH[(Math.random() * FISH.length) | 0];
       give("fish");
       found(f);
+      window.PC_AUDIO?.sfx.fishCatch();
+      burst(
+        t.dir.clone().applyQuaternion(world.quaternion).multiplyScalar(R + 0.6),
+        0x7fe7ff,
+        14,
+        5,
+      );
       say(`You caught a fish: ${f}!`);
-    } else say(d < 0 ? "Too early." : "It got away.");
+    } else {
+      window.PC_AUDIO?.sfx.error();
+      say(d < 0 ? "Too early." : "It got away.");
+    }
   } else {
     const item = k === "tree" || k === "pine" ? "wood" : k,
-      w = t.dir.clone().applyQuaternion(world.quaternion);
+      w = t.dir.clone().applyQuaternion(world.quaternion),
+      spName = t.o.userData.sp;
     me.rotation.y = Math.atan2(w.x, w.z);
     const tl =
       item === "wood"
@@ -1765,39 +2438,72 @@ function use() {
           : k === "moth"
             ? "net"
             : "";
+    const pCol =
+      k === "tree"
+        ? spName === "Cherry blossom"
+          ? 0xf5a9c6
+          : spName === "Maple"
+            ? 0xdd6b2f
+            : 0x9c6b43
+        : k === "pine"
+          ? 0x4f8f5b
+          : k === "ore"
+            ? 0xffd23f
+            : k === "crystal"
+              ? 0x7fe7ff
+              : k === "flower"
+                ? 0xff8fa3
+                : k === "moth"
+                  ? 0xfff3a3
+                  : 0xb8b6c8;
+    if (tl === "net") window.PC_AUDIO?.sfx.net();
     say(
       tl === "axe"
-        ? "Chopping..."
+        ? `Chopping ${spName || "tree"}...`
         : tl === "pick"
-          ? "Mining..."
+          ? `Mining ${k}...`
           : tl === "net"
-            ? "Catching..."
-            : "Picking up...",
+            ? `Catching ${spName || "insect"}...`
+            : `Picking up ${spName || item}...`,
     );
     act = {
       tool: tl,
       t: 0,
       p: 0,
-      d: tl === "net" ? 0.8 : tl ? 1.6 : 0.6,
+      d: tl === "net" ? 0.75 : tl ? 1.6 : 0.6,
       hit:
         tl && tl !== "net"
           ? () => {
-              burst(
-                w.clone().multiplyScalar(R),
-                item === "wood" ? 0xb9784f : 0xb8b6c8,
-              );
-              t.o.scale.set(1.12, 0.9, 1.12);
-              setTimeout(() => t.o.scale.set(1, 1, 1), 90);
+              burst(w.clone().multiplyScalar(R), pCol, 10, 4);
+              shakeObj(t.o, tl === "axe" ? 0.2 : 0.14, 0.28);
+              shakeScreen(tl === "axe" ? 0.26 : 0.22);
+              if (tl === "axe") window.PC_AUDIO?.sfx.chop();
+              else window.PC_AUDIO?.sfx.mine(k);
             }
           : null,
       end: () => {
-        if (t.o.userData.sp) found(t.o.userData.sp);
+        if (spName) found(spName);
         give(item, item === "wood" ? 3 : 1);
         if (k === "tree") give("fruit", 2);
+        if (tl === "axe") {
+          window.PC_AUDIO?.sfx.timber();
+          burst(w.clone().multiplyScalar(R), pCol, 16, 5.2);
+          shakeScreen(0.32);
+        } else if (tl === "net") {
+          window.PC_AUDIO?.sfx.catchBug();
+          burst(w.clone().multiplyScalar(R), 0xfff3a3, 12, 4.5);
+        } else if (tl === "pick") {
+          burst(w.clone().multiplyScalar(R), pCol, 14, 4.5);
+        } else {
+          window.PC_AUDIO?.sfx.pluck();
+          burst(w.clone().multiplyScalar(R), pCol, 8, 3);
+        }
         say(
           k === "tree"
-            ? "+3 wood, +2 fruit"
-            : `+${item === "wood" ? 3 : 1} ${item}`,
+            ? `+3 wood, +2 fruit (${spName || "Tree"})`
+            : k === "moth"
+              ? `Caught a ${spName || "Butterfly"}! (+1 insect)`
+              : `+${item === "wood" ? 3 : 1} ${item}`,
         );
         t.off = 45;
         t.o.visible = false;
@@ -1808,67 +2514,121 @@ function use() {
   }
   done();
 }
+function bagStripHTML() {
+  const entries = Object.entries(S.bag).filter((e) => e[1] > 0);
+  if (!entries.length)
+    return `<div id="bag-strip"><div class="bag-title">🎒 Your Bag (0 items)</div><div class="bag-empty">Gather wood, stone, flowers, fish, and insects to fill your bag!</div></div>`;
+  return `<div id="bag-strip"><div class="bag-title">🎒 Your Bag <span class="bag-coins">🪙 ${S.coins}</span></div><div class="bag-grid">${entries
+    .map(
+      ([k, n]) =>
+        `<span class="bag-chip"><span class="bi">${ITEM_ICON[k] || "📦"}</span><span class="bn">${k === "moth" ? "insect" : k}</span><b>×${n}</b></span>`,
+    )
+    .join("")}</div></div>`;
+}
+function recipeBtn(n, cost, fn) {
+  const ok = Object.entries(cost).every(([k, v]) => has(k) >= v);
+  const b = document.createElement("button");
+  b.className = "recipe-btn" + (ok ? " can-craft" : " no-craft");
+  const pills = Object.entries(cost)
+    .map(([k, v]) => {
+      const h = has(k);
+      return `<span class="mat-pill ${h >= v ? "ok" : "miss"}">${ITEM_ICON[k] || ""}${h}/${v}</span>`;
+    })
+    .join("");
+  const icon =
+    {
+      House: "🏠",
+      Rocket: "🚀",
+      Lamp: "💡",
+      Bench: "🪑",
+      Garden: "🌷",
+      Fence: "🪵",
+      Path: "🪨",
+      Lantern: "🏮",
+      Picnic: "🧺",
+      Campfire: "🔥",
+      Fountain: "⛲",
+      Archway: "🌸",
+      Signpost: "🪧",
+      Planter: "🪴",
+      Mailbox: "📬",
+    }[n] || "🔨";
+  b.innerHTML = `<span class="rec-name">${icon} ${n}</span><span class="rec-mats">${pills}</span>`;
+  b.onclick = () => {
+    if (act) return;
+    if (!fn && S.rocket)
+      return say("Your rocket is ready on the launch pad.");
+    if (!ok) {
+      window.PC_AUDIO?.sfx.error();
+      return say(`Not enough materials for ${n}.`);
+    }
+    if (fn) {
+      startWorldDecor(n);
+    } else {
+      for (const k in cost) S.bag[k] -= cost[k];
+      S.rocket = true;
+      me.rotation.y = Math.PI;
+      say("Crafting Rocket...");
+      act = {
+        tool: "hammer",
+        t: 0,
+        p: 0,
+        d: 2.5,
+        hit: () => {
+          burst(V(0, R, -2), 0xffd23f, 10, 4);
+          shakeScreen(0.22);
+          window.PC_AUDIO?.sfx.hammer();
+        },
+        end: () => {
+          window.PC_AUDIO?.sfx.chime();
+          load();
+          say("Rocket ready! Go to the launch pad.");
+        },
+      };
+      $("#menu").style.display = "none";
+      done();
+    }
+  };
+  return b;
+}
 function menu() {
   const m = $("#menu");
-  m.innerHTML = `<b>Bag:</b> ${
-    Object.entries(S.bag)
-      .filter((e) => e[1])
-      .map(([k, n]) => n + " " + k)
-      .join(", ") || "empty"
-  }<br>`;
-  for (const [n, [cost, fn]] of Object.entries(RECIPES)) {
-    const b = document.createElement("button");
-    b.textContent = `${n}: ${Object.entries(cost)
-      .map(([k, v]) => v + " " + k)
-      .join(", ")}`;
-    b.onclick = () => {
-      if (act) return;
-      if (!fn && S.rocket)
-        return say("Your rocket is ready on the launch pad.");
-      if (Object.entries(cost).some(([k, v]) => has(k) < v))
-        return say(`Not enough materials for ${n}.`);
-      for (const k in cost) S.bag[k] -= cost[k];
-      if (fn) {
-        const d = local()
-          .add(
-            V(0, 0, -4 / R).applyQuaternion(world.quaternion.clone().invert()),
-          )
-          .normalize();
-        const o = put(fn(), d);
-        o.scale.setScalar(0.05);
-        S.built.push({ n, p: S.planet, d: d.toArray() });
-        me.rotation.y = Math.PI;
-        say(`Crafting ${n}...`);
-        act = {
-          tool: "hammer",
-          t: 0,
-          p: 0,
-          d: 2.5,
-          grow: o,
-          hit: () => burst(V(0, R, -3), 0xffd23f),
-          end: () => say(`${n} built.`),
-        };
-      } else {
-        S.rocket = true;
-        me.rotation.y = Math.PI;
-        say("Crafting Rocket...");
-        act = {
-          tool: "hammer",
-          t: 0,
-          p: 0,
-          d: 2.5,
-          hit: () => burst(V(0, R, -2), 0xffd23f),
-          end: () => {
-            load();
-            say("Rocket ready. Go to the launch pad.");
-          },
-        };
-      }
-      m.style.display = "none";
-      done();
-    };
-    m.append(b);
+  if (inHome) {
+    m.innerHTML = bagStripHTML();
+    window.PC_HOME?.renderDecorMenu?.(m);
+    return;
   }
+  m.innerHTML = bagStripHTML();
+  const body = document.createElement("div");
+  body.className = "menu-body";
+  const h1 = document.createElement("div");
+  h1.className = "menu-sec";
+  h1.textContent = "🏗️ Buildings & Rocket";
+  body.append(h1);
+  const g1 = document.createElement("div");
+  g1.className = "recipe-grid";
+  WORLD_BUILD_MAIN.forEach((n) => g1.append(recipeBtn(n, RECIPES[n][0], RECIPES[n][1])));
+  body.append(g1);
+
+  const h2 = document.createElement("div");
+  h2.className = "menu-sec";
+  h2.textContent = "🌿 World Decorations (aim & place anywhere)";
+  body.append(h2);
+  const g2 = document.createElement("div");
+  g2.className = "recipe-grid";
+  WORLD_DECOR_LIST.forEach((n) => g2.append(recipeBtn(n, RECIPES[n][0], RECIPES[n][1])));
+  body.append(g2);
+
+  const actions = document.createElement("div");
+  actions.className = "menu-actions";
+  const pick = document.createElement("button");
+  pick.textContent = "🧺 Pick up nearby decor";
+  pick.onclick = () => {
+    m.style.display = "none";
+    removeNearbyDecor();
+  };
+  actions.append(pick);
+
   const r = document.createElement("button");
   r.textContent = "Start over";
   let armed = false;
@@ -1879,16 +2639,27 @@ function menu() {
       return;
     }
     S = fresh();
+    inHome = false;
+    window.inHome = false;
     load();
     done();
+    m.style.display = "none";
   };
-  m.append(r);
+  actions.append(r);
+  body.append(actions);
+  m.append(body);
 }
 function hud() {
+  if (inHome) {
+    $("#top").textContent =
+      `🏠 Inside your home, day ${S.day}. 🪙 ${S.coins} coins. Walk to the bed to sleep or door to exit.`;
+    return;
+  }
   const s = local(),
-    n = folk.reduce((a, b) => (s.angleTo(a.dir) < s.angleTo(b.dir) ? a : b));
+    n = folk.reduce((a, b) => (s.angleTo(a.dir) < s.angleTo(b.dir) ? a : b)),
+    storyNpc = window.PC_STORY_NPC ? window.PC_STORY_NPC() : null;
   $("#top").textContent =
-    `${PLANETS[S.planet][0]}, day ${S.day}. ${S.coins} coins. ${n.n} is ${Math.round(dist(n.dir))} steps away, wants ${n.want}.`;
+    `${PLANETS[S.planet][0]}, day ${S.day}. 🪙 ${S.coins} coins. Nearest: ${n.n}${n.n === storyNpc ? " ★" : ""} (${Math.round(dist(n.dir))} steps, wants ${n.want}).`;
 }
 function done() {
   save();
@@ -1899,9 +2670,17 @@ const keys = {};
 let drag = null,
   joy = [0, 0];
 addEventListener("keydown", (e) => {
+  if (e.code === "KeyP" && e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA") {
+    togglePause();
+    return;
+  }
+  if (e.code === "KeyR" && decorating && e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA") {
+    rotateDecor();
+    return;
+  }
   if (e.code === "Space") {
     e.preventDefault();
-    if (!e.repeat) use();
+    if (!e.repeat && !paused) use();
   } else keys[e.code] = 1;
 });
 addEventListener("keyup", (e) => (keys[e.code] = 0));
@@ -1928,10 +2707,78 @@ $("#open").onclick = (e) => {
   e.target.blur();
 };
 let last = 0,
-  tick = 0;
+  tick = 0,
+  lastBiteAlert = 0;
+function updateLabels(now) {
+  const storyNpc = window.PC_STORY_NPC ? window.PC_STORY_NPC() : null;
+  folk.forEach((f) => {
+    const u = f.o.userData;
+    if (!u || !u.label) return;
+    const isStory = f.n === storyNpc;
+    const wantReady = has(f.want) > 0;
+    const key = `${f.n}|${isStory ? 1 : 0}|${wantReady ? 1 : 0}|${f.want}`;
+    if (u.label.userData.lastKey !== key) {
+      u.label.userData.lastKey = key;
+      const badge = isStory ? "★" : wantReady ? "🎁" : "";
+      const sub = isStory
+        ? "STORY MISSION"
+        : wantReady
+          ? `Wants ${f.want}`
+          : "";
+      const opts = isStory
+        ? {
+            bg: "rgba(96, 56, 8, 0.92)",
+            fg: "#fff7cc",
+            border: "#ffd23f",
+            badge,
+            sub,
+            height: 1.24,
+          }
+        : wantReady
+          ? {
+              bg: "rgba(38, 72, 56, 0.88)",
+              fg: "#ffffff",
+              border: "#7ee8a6",
+              badge,
+              sub,
+              height: 1.12,
+            }
+          : {
+              bg: "rgba(32, 24, 64, 0.82)",
+              fg: "#ffffff",
+              border: "rgba(255,255,255,0.6)",
+              height: 0.86,
+            };
+      if (u.label.material.map) u.label.material.map.dispose();
+      u.label.material.map = drawPillLabel(f.n, opts);
+      u.label.material.needsUpdate = true;
+      const aspect = opts.sub ? 512 / 148 : 512 / 112;
+      u.label.scale.set(opts.height * aspect, opts.height, 1);
+    }
+    u.label.position.y =
+      4.18 + (isStory ? Math.abs(Math.sin(now / 260)) * 0.28 : 0);
+    if (u.missionRing) {
+      u.missionRing.visible = isStory;
+      if (isStory) {
+        const s = 1 + Math.sin(now / 220) * 0.14;
+        u.missionRing.scale.setScalar(s);
+        u.missionRing.material.opacity = 0.55 + Math.sin(now / 220) * 0.3;
+      }
+    }
+  });
+  things.forEach((t) => {
+    if (t.kind !== "moth" || !t.o.userData.label) return;
+    t.o.userData.label.visible = t.off <= 0 && dist(t.dir) < 16;
+  });
+}
 function loop(now) {
-  const dt = Math.min((now - last) / 1000, 0.05);
+  const dt = Math.min((now - last) / 1000, 0.05) || 0;
   last = now;
+  if (paused) {
+    ren.render(inHome && window.PC_HOME ? window.PC_HOME.scene : scene, inHome && window.PC_HOME ? window.PC_HOME.cam : cam);
+    requestAnimationFrame(loop);
+    return;
+  }
   let x =
       (keys.KeyD || keys.ArrowRight || 0) -
       (keys.KeyA || keys.ArrowLeft || 0) +
@@ -1940,6 +2787,22 @@ function loop(now) {
       (keys.KeyS || keys.ArrowDown || 0) -
       (keys.KeyW || keys.ArrowUp || 0) +
       joy[1];
+  if (inHome && window.PC_HOME) {
+    window.PC_HOME.update(dt, x, z, now);
+    S.t += dt * 0.25;
+    if (S.t > 180) {
+      S.t = 0;
+      S.day++;
+      save();
+    }
+    ren.render(window.PC_HOME.scene, window.PC_HOME.cam);
+    if ((tick += dt) > 0.35) {
+      tick = 0;
+      hud();
+    }
+    requestAnimationFrame(loop);
+    return;
+  }
   const l = act ? 0 : Math.hypot(x, z);
   if (l > 0.15) {
     if (l > 1) {
@@ -1958,12 +2821,28 @@ function loop(now) {
   }
   swing(me, l > 0.15 ? Math.sin(now / 90) * 0.8 : 0);
   animate(dt);
+  if (decorating && decorating.mode === "world" && decorating.ghost) {
+    const dir = local()
+      .add(V(0, 0, -4.4 / R).applyQuaternion(world.quaternion.clone().invert()))
+      .normalize();
+    decorating.dir = dir;
+    const wp = dir.clone().applyQuaternion(world.quaternion).multiplyScalar(R);
+    decorating.ghost.position.copy(wp);
+    decorating.ghost.quaternion.setFromUnitVectors(
+      UP,
+      wp.clone().normalize(),
+    );
+    decorating.ghost.rotateY(decorating.rot);
+  }
   things.forEach((t) => {
     if (t.off > 0 && (t.off -= dt) <= 0) t.o.visible = true;
-    if (t.kind === "moth")
-      t.o.children.forEach(
-        (c) => (c.position.y = 1.8 + Math.sin(now / 200) * 0.3),
-      );
+    if (t.kind === "moth") {
+      t.o.children.forEach((c) => {
+        if (c === t.o.userData.label)
+          c.position.y = 2.45 + Math.sin(now / 200) * 0.24;
+        else c.position.y = 1.8 + Math.sin(now / 200) * 0.3;
+      });
+    }
   });
   folk.forEach((f) => {
     if (f.dir.angleTo(f.goal) < 0.01)
@@ -1986,8 +2865,33 @@ function loop(now) {
   sun.intensity = 0.75 - night * 0.6;
   amb.intensity = 0.7 - night * 0.35;
   ren.setClearColor(new T.Color(0x9fd4ff).lerp(new T.Color(0x171333), night));
-  if (fishing && now > fishing && now < fishing + 1200)
+  // House windows glow warmly at night
+  builtObjs.forEach((x) => {
+    if (x.o.userData.wins)
+      x.o.userData.wins.forEach((w) =>
+        w.material.emissiveIntensity !== undefined &&
+        (w.material.emissiveIntensity = 0.35 + night * 1.4),
+      );
+  });
+  // Camera shake feedback
+  if (camShake > 0.005) {
+    cam.position.set(
+      (Math.random() - 0.5) * camShake * 1.1,
+      R + 10 + (Math.random() - 0.5) * camShake * 0.9,
+      14 + (Math.random() - 0.5) * camShake * 0.6,
+    );
+  } else {
+    cam.position.set(0, R + 10, 14);
+  }
+  cam.lookAt(0, R + 1, -2);
+  if (fishing && now > fishing && now < fishing + 1200) {
+    if (now - lastBiteAlert > 1400) {
+      lastBiteAlert = now;
+      window.PC_AUDIO?.sfx.bite();
+    }
     say("Bite! Press Use now!");
+  }
+  updateLabels(now);
   if ((tick += dt) > 0.3) {
     tick = 0;
     hud();

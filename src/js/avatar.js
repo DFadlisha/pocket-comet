@@ -6,6 +6,7 @@
   const DEF = {
     name: "",
     eyes: "Round",
+    eyeColor: "#2a1620",
     mouth: "Smile",
     gender: "Girl",
     outfit: "Tee",
@@ -19,6 +20,23 @@
     skin: ["Skin", ["#f9dcc4", "#f6cfae", "#d9a077", "#a86f4c", "#73482f"]],
     gender: ["Gender", ["Girl", "Boy"]],
     eyes: ["Eyes", ["Round", "Oval", "Lashes", "Sleepy", "Sparkle"]],
+    eyeColor: [
+      "Eye color",
+      [
+        "#2a1620",
+        "#5c3a21",
+        "#9c6b30",
+        "#3b8c52",
+        "#3ea3b5",
+        "#3d6fe0",
+        "#7d5ce6",
+        "#e0679a",
+        "#c9384e",
+        "#d9a520",
+        "#7f8fa6",
+        "#1f2937",
+      ],
+    ],
     mouth: ["Mouth", ["Smile", "Grin", "Cat", "Pout", "Open"]],
     style: ["Hairstyle", []],
     outfit: ["Outfit", []],
@@ -55,6 +73,7 @@
       style: look.style,
       outfit: look.outfit,
       eyes: look.eyes,
+      eyeColor: look.eyeColor || "#2a1620",
       mouth: look.mouth,
     });
     LOOK.you = [look.skin, look.shirt];

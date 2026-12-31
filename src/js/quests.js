@@ -135,8 +135,64 @@
     `<p style="margin:6px 0">${done ? "✅" : "⬜"} ${label}: ${Math.min(have, need)} of ${need}<progress max="${need}" value="${Math.min(have, need)}"></progress></p>`;
   function draw() {
     const r = rank();
-    q.innerHTML = `<b>Rank: ${XP[r]}</b>${r < XP.length - 1 ? ` (${Math.ceil(60 * (r + 1) ** 2 - S.xp)} XP to next)` : ""}<h3>Today (day ${S.day})</h3>${S.daily.map((t) => row(NAMES[t.k], t.have, t.need, t.done)).join("")}<h3>Milestones</h3>${Object.keys(NAMES).map((k) => row(`${NAMES[k]} (level ${(S.tier[k] || 0) + 1})`, S.total[k] || 0, goal(k))).join("")}<h3>Friendship</h3><p>${folk.map((f) => `${f.n} ${"❤️".repeat(Math.min(5, S.hearts[f.n] || 0)) || "🤍"}`).join("<br>")}</p><p>Give a neighbor 3 gifts for each new heart.</p>`;
+    const sc = window.PC_STORY_CURRENT ? window.PC_STORY_CURRENT() : null;
+    const storyBox = sc
+      ? `<div class="q-story"><b>★ Story Chapter ${(S.chapter || 0) + 1}: ${sc[0]}</b><br>${sc[3]} Talk to <b>${sc[1]}</b> (look for the golden ★!).</div>`
+      : `<div class="q-story"><b>★ Story Complete!</b><br>The sky is whole again. Keep decorating and exploring!</div>`;
+    q.innerHTML = `${storyBox}<b>Rank: ${XP[r]}</b>${r < XP.length - 1 ? ` (${Math.ceil(60 * (r + 1) ** 2 - S.xp)} XP to next)` : ""}<h3>Today's Task List (Day ${S.day})</h3>${S.daily.map((t) => row(NAMES[t.k], t.have, t.need, t.done)).join("")}<h3>Milestones</h3>${Object.keys(NAMES).map((k) => row(`${NAMES[k]} (level ${(S.tier[k] || 0) + 1})`, S.total[k] || 0, goal(k))).join("")}<h3>Friendship</h3><p>${folk.map((f) => `${f.n} ${"❤️".repeat(Math.min(5, S.hearts[f.n] || 0)) || "🤍"}`).join("<br>")}</p><p>Give a neighbor 3 gifts for each new heart.</p>`;
   }
+
+  // Collapsible on-screen Task List HUD widget
+  const hudList = document.createElement("div");
+  hudList.id = "taskhud";
+  hudList.className = "p";
+  let collapsed = false;
+  let lastHudKey = "";
+  document.getElementById("w").append(hudList);
+
+  function updateTaskHud() {
+    if (!S.daily) return;
+    const sc = window.PC_STORY_CURRENT ? window.PC_STORY_CURRENT() : null;
+    const key = [
+      collapsed ? 1 : 0,
+      S.chapter || 0,
+      S.day,
+      S.goal || 0,
+      ...S.daily.map((t) => `${t.k}:${Math.min(t.have, t.need)}/${t.need}:${t.done ? 1 : 0}`),
+    ].join("|");
+    if (key === lastHudKey) return;
+    lastHudKey = key;
+    const doneCnt = S.daily.filter((t) => t.done).length;
+    const items = collapsed
+      ? ""
+      : `<div class="th-items">
+          ${sc ? `<div class="th-item th-story">★ <b>${sc[1]}</b>: ${sc[0]}</div>` : ""}
+          ${S.daily
+            .map(
+              (t) =>
+                `<div class="th-item ${t.done ? "done" : ""}">${t.done ? "✅" : "⬜"} ${NAMES[t.k]} <span>${Math.min(t.have, t.need)}/${t.need}</span></div>`,
+            )
+            .join("")}
+          <button class="th-all">View full list</button>
+        </div>`;
+    hudList.innerHTML = `<button class="th-head" aria-expanded="${!collapsed}">📋 Task List (${doneCnt}/3) <span>${collapsed ? "▸" : "▾"}</span></button>${items}`;
+    hudList.querySelector(".th-head").onclick = () => {
+      collapsed = !collapsed;
+      lastHudKey = "";
+      window.PC_AUDIO?.sfx.ui();
+      updateTaskHud();
+    };
+    const allBtn = hudList.querySelector(".th-all");
+    if (allBtn) {
+      allBtn.onclick = () => {
+        tick();
+        draw();
+        q.style.display = "block";
+        window.PC_AUDIO?.sfx.ui();
+      };
+    }
+  }
+
   btn.onclick = () => {
     btn.blur();
     if (q.style.display === "block") q.style.display = "none";
@@ -146,5 +202,8 @@
       q.style.display = "block";
     }
   };
-  setInterval(tick, 400);
+  setInterval(() => {
+    tick();
+    updateTaskHud();
+  }, 450);
 })();

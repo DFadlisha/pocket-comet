@@ -24,6 +24,7 @@
   const c = map.querySelector("canvas").getContext("2d"),
     list = map.querySelector("div");
   const PLACES = {
+    Home: ["house", "🏠"],
     Shop: ["shop", "🏪"],
     "Craft table": ["table", "🛠️"],
     "Cooking pot": ["stove", "🍲"],
@@ -34,6 +35,12 @@
   };
   let goal = null;
   const spot = (name) => {
+    if (name === "Home") {
+      const s = local();
+      return (window.builtObjs || [])
+        .filter((b) => b.n === "House")
+        .sort((a, b) => s.angleTo(a.dir) - s.angleTo(b.dir))[0];
+    }
     if (PLACES[name]) {
       const s = local();
       return things
@@ -90,19 +97,33 @@
     };
     Object.keys(PLACES).forEach((n) => {
       const k = PLACES[n][0];
+      if (k === "house") {
+        (window.builtObjs || [])
+          .filter((b) => b.n === "House")
+          .forEach((b) => mark(b.dir, PLACES[n][1]));
+        return;
+      }
       things
         .filter((t) => t.kind === k && t.off <= 0)
         .forEach((t) => mark(t.dir, PLACES[n][1]));
     });
+    const storyNpc = window.PC_STORY_NPC ? window.PC_STORY_NPC() : null;
     folk.forEach((f) => {
       const [x, y] = project(f.dir);
-      c.fillStyle = "#fff";
+      const isStory = f.n === storyNpc;
+      if (isStory) {
+        c.fillStyle = "#ffd23f";
+        c.beginPath();
+        c.arc(x, y, 13, 0, 7);
+        c.fill();
+      }
+      c.fillStyle = isStory ? "#603808" : "#fff";
       c.beginPath();
       c.arc(x, y, 8, 0, 7);
       c.fill();
-      c.fillStyle = "#2c2555";
+      c.fillStyle = isStory ? "#ffe58f" : "#2c2555";
       c.font = "700 11px sans-serif";
-      c.fillText(f.n[0], x, y);
+      c.fillText(isStory ? "★" : f.n[0], x, y);
       c.font = "18px serif";
     });
     c.fillStyle = "#e8325a";

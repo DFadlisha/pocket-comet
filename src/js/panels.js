@@ -10,13 +10,27 @@
   const close = () => {
     panels.forEach((p) => (p.style.display = "none"));
     b.style.display = "none";
-    document.activeElement.blur();
+    document.activeElement?.blur?.();
   };
   b.onclick = close;
   addEventListener(
     "keydown",
     (e) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") {
+        if (window.decorating) {
+          window.cancelDecor?.();
+          return;
+        }
+        if (window.PC_TUTORIAL?.isOpen?.()) {
+          window.PC_TUTORIAL.close();
+          return;
+        }
+        if (panels.some(shown)) {
+          close();
+          return;
+        }
+        window.togglePause?.();
+      }
     },
     true,
   );

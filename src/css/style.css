@@ -676,3 +676,558 @@ button:focus-visible {
 #install[hidden] {
   display: none;
 }
+
+/* ===== Loading Page ===== */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: radial-gradient(circle at 50% 38%, #4d3ca8 0%, #1c1540 72%, #110c28 100%);
+  color: #fff;
+  text-align: center;
+  transition: opacity 0.42s ease, transform 0.42s ease;
+}
+#loading.done {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+#loading h2 {
+  margin: 4px 0 0;
+  font-size: 38px;
+  letter-spacing: 0.5px;
+}
+#loading p {
+  margin: 0;
+  opacity: 0.88;
+  font-size: 16px;
+}
+.load-orbit {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.load-planet {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8ee595, #2f9a68 65%, #1d5b49);
+  box-shadow: 0 0 28px #7fe7ff55, inset -8px -8px 16px #0f3d2e88;
+  animation: pulsePlanet 2s ease-in-out infinite;
+}
+.load-comet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  font-size: 24px;
+  animation: orbitComet 1.8s linear infinite;
+}
+@keyframes orbitComet {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes pulsePlanet {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+.load-bar {
+  width: min(280px, 72vw);
+  height: 12px;
+  background: #ffffff26;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid #ffffff44;
+}
+#load-fill {
+  width: 8%;
+  height: 100%;
+  background: linear-gradient(90deg, #ffd23f, #ff8a7a, #9cf7ff);
+  border-radius: 999px;
+  transition: width 0.22s ease;
+}
+
+/* ===== Pause Overlay ===== */
+#pause {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 10, 38, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 16px;
+}
+.pause-card {
+  position: static;
+  width: min(360px, 92vw);
+  text-align: center;
+  padding: 20px 22px;
+}
+.pause-card h2 {
+  margin: 0 0 4px;
+  font-size: 28px;
+}
+.pause-sub {
+  margin: 0 0 14px;
+  opacity: 0.8;
+  font-size: 14px;
+}
+.pause-btns {
+  display: grid;
+  gap: 8px;
+}
+.pause-btns button {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 16px;
+}
+.pause-btns .p-primary {
+  background: linear-gradient(135deg, #ffe16b, #ffb52e);
+  color: #3a2450;
+}
+
+/* ===== Home Enter / Sleep Fade Curtain ===== */
+#fade {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, #2b2166, #0d0a24);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+#fade.on {
+  opacity: 1;
+  pointer-events: all;
+}
+#fade .zzz {
+  font-size: 40px;
+  margin-bottom: 8px;
+  animation: floatZ 1.4s ease-in-out infinite;
+}
+@keyframes floatZ {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+/* ===== Control Dock Upgraded ===== */
+#control-dock {
+  width: 136px;
+  gap: 5px;
+}
+#pb, #hb {
+  padding: 6px 4px;
+  font-size: 12px;
+}
+#pb {
+  background: linear-gradient(135deg, #ff9f43, #f06543);
+}
+#hb {
+  background: linear-gradient(135deg, #4ecdc4, #2b9eb3);
+}
+#vb {
+  grid-column: 1 / -1;
+  padding: 6px 6px;
+  font-size: 12px;
+  background: linear-gradient(135deg, #a86cf5, #6c47d9);
+}
+#snd {
+  padding: 6px 6px;
+  font-size: 12px;
+}
+#mb {
+  width: 118px;
+  height: 118px;
+  justify-self: center;
+}
+
+/* ===== Collapsible On-Screen Task List HUD ===== */
+#ch {
+  font-size: 13px;
+  line-height: 1.25;
+  padding: 5px 10px;
+  max-width: min(240px, 56vw);
+}
+#taskhud {
+  top: calc(144px + env(safe-area-inset-top, 0px));
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  z-index: 2;
+  padding: 6px 8px;
+  max-width: min(230px, 56vw);
+  font-size: 13px;
+}
+.th-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 5px 10px;
+  background: linear-gradient(135deg, #6a55d9, #4c3cb5);
+}
+.th-items {
+  margin-top: 6px;
+  display: grid;
+  gap: 4px;
+}
+.th-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 10px;
+  background: rgba(128, 110, 220, 0.14);
+}
+.th-item.done {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+.th-item.th-story {
+  background: rgba(255, 210, 63, 0.28);
+  border: 1px solid rgba(255, 196, 46, 0.7);
+  justify-content: flex-start;
+}
+.th-all {
+  margin-top: 3px;
+  font-size: 12px;
+  padding: 4px 8px;
+  width: 100%;
+}
+.q-story {
+  background: rgba(255, 210, 63, 0.24);
+  border: 1px solid rgba(255, 196, 46, 0.75);
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+/* ===== Sticky Visual Bag & Crafting Menu Fix ===== */
+#menu {
+  left: 8px;
+  right: 8px;
+  top: 56px;
+  bottom: 92px;
+  max-height: none;
+  padding: 0;
+  overflow-y: auto;
+  display: none;
+  z-index: 6;
+}
+#bag-strip {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, rgba(106, 85, 217, 0.97), rgba(70, 52, 168, 0.97));
+  color: #fff;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 18px 18px 0 0;
+}
+.bag-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.bag-coins {
+  background: rgba(255, 210, 63, 0.28);
+  border: 1px solid rgba(255, 210, 63, 0.75);
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.bag-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.bag-chip .bi {
+  font-size: 16px;
+}
+.bag-empty {
+  font-size: 13px;
+  opacity: 0.9;
+}
+.menu-body {
+  padding: 10px 12px 20px;
+  box-sizing: border-box;
+}
+.menu-sec {
+  font-weight: 700;
+  font-size: 14px;
+  margin: 8px 0 6px;
+  opacity: 0.9;
+}
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 7px;
+}
+.recipe-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  border-radius: 14px;
+  padding: 8px 11px;
+  text-align: left;
+  margin: 0 !important;
+}
+.recipe-btn.can-craft {
+  background: linear-gradient(135deg, #52b788, #2d8a64);
+}
+.recipe-btn.no-craft {
+  background: linear-gradient(135deg, #6b638f, #4c466e);
+  opacity: 0.85;
+}
+.rec-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.rec-mats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mat-pill {
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.mat-pill.ok {
+  background: rgba(255, 255, 255, 0.28);
+  color: #e6fff0;
+}
+.mat-pill.miss {
+  background: rgba(255, 93, 108, 0.38);
+  color: #ffe3e6;
+}
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+/* ===== Bag Bar Clear Positioning ===== */
+#bar {
+  bottom: 142px;
+  font-size: 15px;
+  padding: 5px 12px;
+  z-index: 2;
+}
+#talk {
+  bottom: 186px;
+  z-index: 5;
+}
+
+/* ===== Action Progress Bar ===== */
+#act-prog {
+  left: 50%;
+  top: 28%;
+  transform: translateX(-50%);
+  width: min(210px, 60vw);
+  padding: 5px 10px;
+  text-align: center;
+  z-index: 3;
+  pointer-events: none;
+}
+#act-fill {
+  height: 10px;
+  width: 0%;
+  background: linear-gradient(90deg, #ffd23f, #ff8a7a);
+  border-radius: 999px;
+  transition: width 0.06s linear;
+}
+#act-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+/* ===== Decor Placement Bar ===== */
+#decor-bar {
+  left: 50%;
+  bottom: 148px;
+  transform: translateX(-50%);
+  z-index: 7;
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  max-width: 92vw;
+}
+#decor-bar button {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+#decor-bar button[data-a="place"] {
+  background: linear-gradient(135deg, #52b788, #2d8a64);
+}
+#decor-bar button[data-a="cancel"] {
+  background: linear-gradient(135deg, #ff6b81, #d9285a);
+}
+
+/* ===== Interactive Tutorial Modal ===== */
+#tut {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 9, 34, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: 16px;
+}
+.tut-card {
+  position: static;
+  width: min(440px, 94vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 18px 20px;
+  text-align: center;
+}
+.tut-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.tut-step {
+  font-weight: 700;
+  font-size: 13px;
+  opacity: 0.8;
+}
+.tut-skip {
+  font-size: 12px;
+  padding: 4px 10px;
+  background: rgba(120, 110, 160, 0.45);
+}
+.tut-icon {
+  font-size: 52px;
+  line-height: 1.1;
+  margin: 4px 0;
+}
+.tut-card h3 {
+  margin: 4px 0 8px;
+  font-size: 24px;
+}
+.tut-card p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.tut-tip {
+  background: rgba(255, 210, 63, 0.22);
+  border: 1px solid rgba(255, 196, 46, 0.65);
+  border-radius: 12px;
+  padding: 7px 10px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.tut-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.tut-dots span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(128, 120, 170, 0.4);
+}
+.tut-dots span.on {
+  width: 24px;
+  border-radius: 999px;
+  background: #ffd23f;
+}
+.tut-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tut-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.tut-nav .tut-next {
+  background: linear-gradient(135deg, #ffe16b, #ffb52e);
+  color: #3a2450;
+  flex: 1;
+}
+
+@media (max-width: 600px), (pointer: coarse) {
+  #ch {
+    font-size: 12px;
+    max-width: 54vw;
+  }
+  #taskhud {
+    top: calc(148px + env(safe-area-inset-top, 0px));
+    max-width: 54vw;
+    font-size: 12px;
+  }
+  #control-dock {
+    width: 112px;
+  }
+  #mb {
+    width: 92px;
+    height: 92px;
+  }
+  #menu {
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    max-height: none;
+  }
+  .recipe-grid {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  }
+  #bar {
+    bottom: calc(146px + env(safe-area-inset-bottom, 0px));
+  }
+  #decor-bar {
+    bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+  }
+}

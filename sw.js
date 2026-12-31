@@ -1,11 +1,13 @@
-const CACHE = "pocket-comet-v1";
+const CACHE = "pocket-comet-v2";
 const CORE = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon.svg",
   "./src/css/style.css",
+  "./src/js/audio.js",
   "./src/js/game.js",
+  "./src/js/home.js",
   "./src/js/ui.js",
   "./src/js/journal.js",
   "./src/js/quests.js",
@@ -13,6 +15,7 @@ const CORE = [
   "./src/js/panels.js",
   "./src/js/story.js",
   "./src/js/avatar.js",
+  "./src/js/tutorial.js",
 ];
 
 self.addEventListener("install", (e) => {

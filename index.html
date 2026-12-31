@@ -23,6 +23,15 @@
     <link rel="apple-touch-icon" href="icon.svg" />
   </head>
   <body>
+    <div id="loading" aria-live="polite">
+      <div class="load-orbit">
+        <div class="load-planet"></div>
+        <div class="load-comet">✨</div>
+      </div>
+      <h2>Pocket Comet</h2>
+      <p id="load-tip">Polishing tiny planets...</p>
+      <div class="load-bar"><div id="load-fill"></div></div>
+    </div>
     <div id="w">
       <div class="p" id="top"></div>
       <div class="p" id="menu"></div>
@@ -32,7 +41,9 @@
       <button id="open">Build and bag</button><button id="use">Use</button>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="src/js/audio.js"></script>
     <script src="src/js/game.js"></script>
+    <script src="src/js/home.js"></script>
     <script src="src/js/ui.js"></script>
     <script src="src/js/journal.js"></script>
     <script src="src/js/quests.js"></script>
@@ -40,5 +51,6 @@
     <script src="src/js/panels.js"></script>
     <script src="src/js/story.js"></script>
     <script src="src/js/avatar.js"></script>
+    <script src="src/js/tutorial.js"></script>
   </body>
 </html>

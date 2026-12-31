@@ -127,18 +127,22 @@
     after = null;
   function next() {
     if (i >= lines.length) {
+      window.PC_AUDIO?.stopVoice?.();
       st.style.display = "none";
       if (after) after();
       after = null;
       return;
     }
     const [n, mood, t] = lines[i++];
-    st.innerHTML = `<div class="p"><img alt="${n}" src="${paint(n + mood + "story", critter(n, mood)).image.toDataURL()}"><div><b>${n === "you" ? "You" : n}</b><br>${t}<br><button>Next</button></div></div>`;
+    st.innerHTML = `<div class="p"><img alt="${n}" src="${paint(n + mood + "story", critter(n, mood)).image.toDataURL()}"><div><b>${n === "you" ? (S.avatar?.name || "You") : n}</b><br>${t}<br><button>Next</button></div></div>`;
     st.style.display = "flex";
+    window.PC_AUDIO?.speak?.(n, t);
     const b = st.querySelector("button");
     b.onclick = next;
     b.focus();
   }
+  window.PC_STORY_NPC = () => (C[S.chapter || 0] ? C[S.chapter || 0][1] : null);
+  window.PC_STORY_CURRENT = () => C[S.chapter || 0] || null;
   const play = (l, done) => {
     lines = l;
     i = 0;
@@ -162,6 +166,7 @@
   }
   const oldUse = use;
   use = function () {
+    if (window.paused || window.inHome || window.decorating) return oldUse();
     if (st.style.display === "flex") return;
     const c = C[S.chapter || 0];
     if (c && !act && folk.some((f) => f.n === c[1] && dist(f.dir) < 3)) {
@@ -173,6 +178,7 @@
         for (const k in c[2]) S.bag[k] -= c[2][k];
         S.chapter = (S.chapter || 0) + 1;
         S.coins += 50;
+        window.PC_AUDIO?.sfx.chime();
         save();
         play(c[4], last ? festival : null);
       } else play([[c[1], "sad", c[3]]]);

@@ -11,53 +11,132 @@
     bar = el("div", "bar"),
     talk = el("div", "talk"),
     dock = el("div", "control-dock"),
+    pauseBtn = el("button", "pb", "⏸ Pause"),
+    helpBtn = el("button", "hb", "? Help"),
     snd = el("button", "snd", "Sound on"),
+    voiceBtn = el("button", "vb", window.PC_AUDIO ? window.PC_AUDIO.voiceLabel() : "Voice: Off"),
+    actProg = el("div", "act-prog", '<div id="act-fill"></div><span id="act-label"></span>'),
+    pauseEl = el("div", "pause"),
     title = el("div", "title");
-  dock.append(snd);
+  dock.append(pauseBtn, helpBtn, snd, voiceBtn);
   const install = el("button", "install", "Install app");
   install.hidden = true;
   dock.append(install);
   goal.className = bar.className = talk.className = "p";
-  const face = (n) => paint(n, critter(n)).image.toDataURL();
-  title.innerHTML = `<h1>Pocket Comet</h1><p>A small planet, six good neighbors</p><div>${["Bibi", "you", "Yuki"].map((n) => `<img alt="${n}" src="${face(n)}">`).join("")}</div><button>Play</button>`;
-  let ac,
-    on = true,
-    note = 0;
-  function tone(f, d = 0.15, v = 0.08, type = "sine", when = 0) {
-    if (!ac || !on) return;
-    const o = ac.createOscillator(),
-      g = ac.createGain(),
-      t = ac.currentTime + when;
-    o.type = type;
-    o.frequency.value = f;
-    g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + d);
-    o.connect(g).connect(ac.destination);
-    o.start(t);
-    o.stop(t + d);
+  actProg.className = "p";
+  actProg.style.display = "none";
+
+  // Pause overlay
+  pauseEl.innerHTML = `<div class="pause-card p">
+    <h2>⏸ Game Paused</h2>
+    <p class="pause-sub">Take a breath — your little planet is safe.</p>
+    <div class="pause-btns">
+      <button data-p="resume" class="p-primary">▶ Resume Game</button>
+      <button data-p="tut">📖 Tutorial & Controls</button>
+      <button data-p="voice">${window.PC_AUDIO ? window.PC_AUDIO.voiceLabel() : "Voice: Off"}</button>
+      <button data-p="snd">${window.PC_AUDIO?.isSfxOn?.() !== false ? "🔊 Sound on" : "🔇 Sound off"}</button>
+      <button data-p="save">💾 Save Progress</button>
+      <button data-p="title">🏠 Title Screen</button>
+    </div>
+  </div>`;
+  pauseEl.querySelector('[data-p="resume"]').onclick = () => window.setPaused?.(false);
+  pauseEl.querySelector('[data-p="tut"]').onclick = () => {
+    window.setPaused?.(false);
+    window.PC_TUTORIAL?.open?.(0);
+  };
+  const syncSoundUI = () => {
+    const on = window.PC_AUDIO?.isSfxOn?.() !== false;
+    snd.textContent = on ? "Sound on" : "Sound off";
+    pauseEl.querySelector('[data-p="snd"]').textContent = on ? "🔊 Sound on" : "🔇 Sound off";
+  };
+  const syncVoiceUI = () => {
+    const lbl = window.PC_AUDIO ? window.PC_AUDIO.voiceLabel() : "Voice: Off";
+    voiceBtn.textContent = lbl;
+    pauseEl.querySelector('[data-p="voice"]').textContent = lbl;
+  };
+  pauseEl.querySelector('[data-p="voice"]').onclick = () => {
+    window.PC_AUDIO?.cycleVoice?.();
+    window.PC_AUDIO?.sfx.ui();
+    syncVoiceUI();
+  };
+  pauseEl.querySelector('[data-p="snd"]').onclick = () => {
+    window.PC_AUDIO?.setSfx(!(window.PC_AUDIO?.isSfxOn?.() !== false));
+    syncSoundUI();
+  };
+  pauseEl.querySelector('[data-p="save"]').onclick = () => {
+    save();
+    window.PC_AUDIO?.sfx.chime();
+    say("Progress saved!");
+  };
+  pauseEl.querySelector('[data-p="title"]').onclick = () => {
+    save();
+    location.reload();
+  };
+
+  // Loading screen animation & smooth fade-out into Title screen
+  const loadEl = document.getElementById("loading");
+  if (loadEl) {
+    const tips = [
+      "Polishing tiny planets...",
+      "Waking up your neighbors...",
+      "Painting butterfly wings...",
+      "Warming up the cozy cottage...",
+      "Tuning the comet chimes...",
+    ];
+    let p = 0,
+      ti = 0;
+    const fill = document.getElementById("load-fill");
+    const tip = document.getElementById("load-tip");
+    const lt = setInterval(() => {
+      p = Math.min(100, p + 18 + Math.random() * 16);
+      if (fill) fill.style.width = `${p}%`;
+      if (tip && p < 95) tip.textContent = tips[++ti % tips.length];
+      if (p >= 100) {
+        clearInterval(lt);
+        if (tip) tip.textContent = "Ready! ✨";
+        setTimeout(() => {
+          loadEl.classList.add("done");
+          setTimeout(() => loadEl.remove(), 450);
+        }, 220);
+      }
+    }, 180);
   }
-  const chime = () =>
-    [523, 659, 784, 1047].forEach((f, i) =>
-      tone(f, 0.3, 0.07, "triangle", i * 0.09),
-    );
+
+  const face = (n) => paint(n, critter(n)).image.toDataURL();
+  title.innerHTML = `<h1>Pocket Comet</h1><p>A small planet, ten good neighbors</p><div>${["Bibi", "you", "Yuki"].map((n) => `<img alt="${n}" src="${face(n)}">`).join("")}</div><button>Play</button>`;
+
+  const tone = (f, d = 0.15, v = 0.08, type = "sine", when = 0) =>
+    window.PC_AUDIO?.tone?.(f, d, v, type, when);
+  const chime = () => window.PC_AUDIO?.sfx?.chime?.();
+
   title.querySelector("button").onclick = () => {
-    try {
-      ac = new AudioContext();
-    } catch (e) {}
+    window.PC_AUDIO?.ensureAC?.();
     title.remove();
     chime();
-    const tune = [0, 4, 7, 9, 7, 4, 2, 4, 0, 7, 12, 9];
-    setInterval(() => {
-      const n = tune[note++ % tune.length];
-      tone(262 * 2 ** (n / 12), 1.2, 0.035);
-      if (note % 4 === 1) tone(131 * 2 ** (n / 12), 2, 0.035, "triangle");
-    }, 520);
+    window.PC_AUDIO?.startMusic?.();
+  };
+  pauseBtn.onclick = () => {
+    pauseBtn.blur();
+    window.togglePause?.();
+  };
+  helpBtn.onclick = () => {
+    helpBtn.blur();
+    window.PC_TUTORIAL?.open?.(0);
   };
   snd.onclick = () => {
-    on = !on;
-    snd.textContent = on ? "Sound on" : "Sound off";
+    window.PC_AUDIO?.setSfx(!(window.PC_AUDIO?.isSfxOn?.() !== false));
+    syncSoundUI();
     snd.blur();
   };
+  voiceBtn.onclick = () => {
+    window.PC_AUDIO?.ensureAC?.();
+    window.PC_AUDIO?.cycleVoice?.();
+    window.PC_AUDIO?.sfx.ui();
+    syncVoiceUI();
+    voiceBtn.blur();
+  };
+  syncSoundUI();
+  syncVoiceUI();
   let prompt;
   const ios =
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -114,11 +193,11 @@
       const e = el("div", "", mood === "happy" ? "💖 💖 💖" : "💧");
       e.className = "pop";
       setTimeout(() => e.remove(), 1300);
+      window.PC_AUDIO?.speak?.(n, line);
       if (mood === "happy") chime();
-    } else if (/^\+|caught|Sold|built/.test(t)) {
+    } else if (/^\+|caught|Sold|built|Good morning|placed/.test(t)) {
       pop(t);
-      chime();
-    } else tone(440, 0.1, 0.05);
+    }
   }).observe($("#msg"), {
     childList: true,
     characterData: true,
@@ -181,7 +260,7 @@
       if (chat.img.getAttribute("src") !== src) chat.img.src = src;
       if (typing && len % 3 === 0 && len !== chat.last) {
         chat.last = len;
-        tone(420 + Math.random() * 260, 0.05, 0.04, "square");
+        window.PC_AUDIO?.blip?.(chat.n);
       }
       if (age > chat.line.length * 35 + 3500) {
         chat = null;
@@ -330,9 +409,27 @@
       "",
       false,
     );
-    if (step !== lastStep && (step === 1 || step === 5))
-      tone(90, 0.07, 0.07, "triangle");
+    if (step !== lastStep && (step === 1 || step === 5) && !window.paused && !window.inHome)
+      window.PC_AUDIO?.sfx?.step?.(window.biomeAt ? window.biomeAt(here) : "grass");
     lastStep = step;
+    // Live action progress bar
+    if (act && act.d > 0) {
+      actProg.style.display = "block";
+      const pct = Math.min(100, Math.round((act.t / act.d) * 100));
+      document.getElementById("act-fill").style.width = `${pct}%`;
+      document.getElementById("act-label").textContent =
+        act.tool === "axe"
+          ? "Chopping..."
+          : act.tool === "pick"
+            ? "Mining..."
+            : act.tool === "net"
+              ? "Catching..."
+              : act.tool === "hammer"
+                ? "Building..."
+                : "Working...";
+    } else {
+      actProg.style.display = "none";
+    }
     folk.forEach((f) => {
       const mine = chat && chat.n === f.n,
         mood = mine ? chat.mood : dist(f.dir) < 6 ? "happy" : "",
@@ -352,14 +449,6 @@
     });
   })();
   (function sfx() {
-    if (act && act.hit && !hooked.has(act)) {
-      hooked.add(act);
-      const h = act.hit;
-      act.hit = () => {
-        h();
-        tone(120 + Math.random() * 60, 0.12, 0.2, "square");
-      };
-    }
     requestAnimationFrame(sfx);
   })();
   setInterval(() => {
@@ -374,11 +463,24 @@
     goal.textContent = g
       ? `Quest: ${g[0]} (reward ${g[2]})`
       : "All quests done. The planets are yours.";
+    const menuOpen = $("#menu").style.display === "block";
+    bar.style.display = menuOpen ? "none" : "block";
     bar.textContent =
       Object.entries(S.bag)
         .filter((e) => e[1])
-        .map(([k, n]) => ICON[k] + n)
+        .map(([k, n]) => (ICON[k] || "📦") + n)
         .join("  ") || "Bag is empty";
+    if (window.decorating) {
+      $("#use").textContent = "Place";
+      return;
+    }
+    if (window.inHome && window.PC_HOME) {
+      $("#use").textContent = window.PC_HOME.nearPrompt();
+      return;
+    }
+    const house = (window.builtObjs || []).find(
+      (x) => x.n === "House" && dist(x.dir) < 4.2,
+    );
     const t = things.find(
         (t) =>
           t.off <= 0 &&
@@ -387,20 +489,22 @@
       f = folk.find((f) => dist(f.dir) < 3);
     $("#use").textContent = f
       ? "Talk"
-      : !t
-        ? "Use"
-        : {
-            tree: "Chop",
-            pine: "Chop",
-            stone: "Mine",
-            ore: "Mine",
-            crystal: "Mine",
-            moth: "Catch",
-            pond: "Fish",
-            shop: "Sell",
-            pad: "Launch",
-            table: "Craft",
-            stove: "Cook",
-          }[t.kind] || "Pick up";
+      : house
+        ? "Enter"
+        : !t
+          ? "Use"
+          : {
+              tree: "Chop",
+              pine: "Chop",
+              stone: "Mine",
+              ore: "Mine",
+              crystal: "Mine",
+              moth: "Catch",
+              pond: "Fish",
+              shop: "Sell",
+              pad: "Launch",
+              table: "Craft",
+              stove: "Cook",
+            }[t.kind] || "Pick up";
   }, 200);
 })();
